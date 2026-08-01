@@ -1,8 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  
+  // Dynamically grab the host and protocol from the incoming request (works on Vercel & Localhost!)
+  const host = req.headers.get('host') || 'localhost:3000';
+  const protocol = host.includes('localhost') ? 'http' : 'https';
+  
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
   const redirectUri = `${baseUrl}/api/auth/google/callback`;
 
   if (!clientId) {
@@ -12,7 +17,6 @@ export async function GET() {
     );
   }
 
-  // Use only standard safe scopes (no phone number required)
   const scopes = [
     'openid',
     'email',
