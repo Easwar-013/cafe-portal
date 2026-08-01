@@ -11,6 +11,9 @@ export async function PATCH(
 ) {
   try {
     await connectDB();
+    const { id } = await params; // Await the params promise
+
+    const body = await req.json();
 
     // Safely retrieve ID (handling Next.js dynamic params)
     const resolvedParams = await params;
