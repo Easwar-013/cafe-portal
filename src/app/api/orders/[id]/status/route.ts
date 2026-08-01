@@ -7,15 +7,12 @@ import { broadcastEvent } from "@/lib/socket-server";
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
-    const { id } = await params; // Await the params promise
-
-    const body = await req.json();
-
-    // Safely retrieve ID (handling Next.js dynamic params)
+    
+    // 1. Properly await the dynamic params promise
     const resolvedParams = await params;
     const orderId = resolvedParams?.id;
 
@@ -26,6 +23,7 @@ export async function PATCH(
       );
     }
 
+    // 2. Parse request body once
     const { status, paymentStatus, paymentMethod } = await req.json();
 
     const order = await Order.findById(orderId);
