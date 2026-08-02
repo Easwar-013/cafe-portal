@@ -218,7 +218,7 @@ export default function AuthPage() {
                   onChange={(e) => setName(e.target.value)}
                   required
                   className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
-                  placeholder="Elamaran"
+                  placeholder="John Doe"
                   suppressHydrationWarning
                 />
               </div>
@@ -237,7 +237,7 @@ export default function AuthPage() {
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
                 className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
-                placeholder={isRegister ? 'ela@gmail.com' : 'customer@example.com'}
+                placeholder={isRegister ? 'johndoe@gmail.com' : 'customer@example.com'}
                 suppressHydrationWarning
               />
             </div>

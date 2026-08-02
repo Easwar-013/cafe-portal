@@ -43,6 +43,7 @@ export async function GET() {
     await connectDB();
     const feedbacks = await Feedback.find()
       .populate("orderId")
+      .populate("customerId", "name email")
       .sort({ createdAt: -1 });
     return NextResponse.json({ success: true, data: feedbacks });
   } catch (error: any) {

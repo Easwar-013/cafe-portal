@@ -18,6 +18,8 @@ import {
   Loader2,
   CheckCircle2,
   Flame,
+  History,
+  MessageSquarePlus,
 } from 'lucide-react';
 
 interface ActiveOrder {
@@ -413,9 +415,9 @@ export default function CustomerDashboard() {
             Quick Customer Actions
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Link href="/qr-menu">
-              <div className="p-4 bg-[#faf7f2] border border-[#e8dfd1] hover:border-[#8c5628] rounded-2xl transition flex items-center justify-between group cursor-pointer">
+              <div className="p-4 bg-[#faf7f2] border border-[#e8dfd1] hover:border-[#8c5628] rounded-2xl transition flex items-center justify-between group cursor-pointer h-full">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-[#f3e8d8] text-[#8c5628] rounded-xl font-bold">
                     <Utensils className="w-5 h-5" />
@@ -429,15 +431,35 @@ export default function CustomerDashboard() {
               </div>
             </Link>
 
-            <div className="p-4 bg-[#faf7f2] border border-[#e8dfd1] rounded-2xl flex items-center gap-3 opacity-80">
-              <div className="p-2.5 bg-[#f3e8d8] text-[#8c5628] rounded-xl font-bold">
-                <Award className="w-5 h-5" />
+            <Link href="/customer/history">
+              <div className="p-4 bg-[#faf7f2] border border-[#e8dfd1] hover:border-[#8c5628] rounded-2xl transition flex items-center justify-between group cursor-pointer h-full">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-[#f3e8d8] text-[#8c5628] rounded-xl font-bold">
+                    <History className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-xs text-[#3d271d]">Order History</h4>
+                    <p className="text-[11px] text-[#8c7462]">View past receipts & reorder</p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#8c5628] group-hover:translate-x-1 transition-transform" />
               </div>
-              <div>
-                <h4 className="font-bold text-xs text-[#3d271d]">Redeem Rewards</h4>
-                <p className="text-[11px] text-[#8c7462]">Earn 1 point per ₹50 spent</p>
+            </Link>
+
+            <Link href="/customer/feedback">
+              <div className="p-4 bg-[#faf7f2] border border-[#e8dfd1] hover:border-[#8c5628] rounded-2xl transition flex items-center justify-between group cursor-pointer h-full">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-[#f3e8d8] text-[#8c5628] rounded-xl font-bold">
+                    <MessageSquarePlus className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-xs text-[#3d271d]">Write Feedback & Review</h4>
+                    <p className="text-[11px] text-[#8c7462]">Share your café experience</p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#8c5628] group-hover:translate-x-1 transition-transform" />
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       </main>

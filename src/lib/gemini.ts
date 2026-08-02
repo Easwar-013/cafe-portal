@@ -16,7 +16,7 @@ export async function generateStructuredAIResponse(
 ) {
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash", // Fast, low-latency reasoning model
+      model: "gemini-3.6-flash", // Fast, low-latency reasoning model
       contents: prompt,
       config: {
         responseMimeType: "application/json",

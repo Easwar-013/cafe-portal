@@ -28,6 +28,7 @@ interface MenuItem {
   price: number;
   isVeg: boolean;
   image?: string;
+  category?: any;
 }
 
 interface Category {
@@ -62,7 +63,7 @@ export default function PublicQRMenu() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [tables, setTables] = useState<TableItem[]>([]);
   const [search, setSearch] = useState('');
-  const [dietaryFilter, setDietaryFilter] = useState<'ALL' | 'VEG' | 'NON_VEG'>('ALL');
+  const [dietaryFilter, setDietaryFilter] = useState<'ALL' | 'VEG' | 'NON_VEG' | 'DRINK'>('ALL');
   const [tableNumber, setTableNumber] = useState('1');
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
@@ -223,8 +224,12 @@ export default function PublicQRMenu() {
       .map((cat) => ({
         ...cat,
         items: cat.items.filter((item) => {
+          const categoryName = typeof item.category === 'object' && item.category?.name ? item.category.name : (cat.name || '');
+          const isDrinkCategory = /beverage|drink|tea|coffee|chai/i.test(categoryName);
+
           if (dietaryFilter === 'VEG') return item.isVeg;
           if (dietaryFilter === 'NON_VEG') return !item.isVeg;
+          if (dietaryFilter === 'DRINK') return isDrinkCategory;
           return true;
         }),
       }))
@@ -335,7 +340,7 @@ export default function PublicQRMenu() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <motion.button
               whileTap={{ scale: 0.94 }}
               onClick={() => setDietaryFilter('ALL')}
@@ -369,6 +374,17 @@ export default function PublicQRMenu() {
             >
               <span className="w-2 h-2 rounded-full bg-rose-500" /> Non-Veg
             </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setDietaryFilter('DRINK')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                dietaryFilter === 'DRINK'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-white border border-[#e8dfd1] text-[#8c7462] hover:bg-[#faf7f2]'
+              }`}
+            >
+              <Coffee className="w-3.5 h-3.5" /> Drink Only
+            </motion.button>
           </div>
         </div>
 
@@ -381,7 +397,7 @@ export default function PublicQRMenu() {
         ) : filteredCategories.length === 0 ? (
           <div className="bg-white border border-[#e8dfd1] rounded-3xl p-12 text-center text-xs font-semibold text-[#8c7462] space-y-2">
             <UtensilsCrossed className="w-8 h-8 text-[#8c5628] mx-auto opacity-50" />
-            <p>No food items found matching your filters.</p>
+            <p>No food or drink items found matching your filters.</p>
           </div>
         ) : (
           <motion.div

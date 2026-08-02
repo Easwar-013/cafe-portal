@@ -21,6 +21,9 @@ import {
   Grid,
   Upload,
   IndianRupee,
+  MessageSquare,
+  Star,
+  User,
 } from 'lucide-react';
 
 interface StaffUser {
@@ -49,6 +52,22 @@ interface TableItem {
   status: string;
 }
 
+interface FeedbackItem {
+  _id: string;
+  rating: number;
+  reviewText: string;
+  sentiment: string;
+  tags: string[];
+  createdAt: string;
+  orderId?: {
+    orderNumber?: string;
+  };
+  customerId?: {
+    name?: string;
+    email?: string;
+  };
+}
+
 // Animation Variants
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -71,6 +90,7 @@ export default function AdminDashboard() {
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [tableList, setTableList] = useState<TableItem[]>([]);
+  const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
   const [realtimeRevenue, setRealtimeRevenue] = useState<number>(0);
 
   // Modal Controls
@@ -85,7 +105,7 @@ export default function AdminDashboard() {
   const [staffRole, setStaffRole] = useState('CHEF');
   const [staffPassword, setStaffPassword] = useState('staff123');
 
-  // Food Form State with 4 Simplified Categories
+  // Food Form State with Expanded Categories including Drinks
   const [foodName, setFoodName] = useState('');
   const [foodDesc, setFoodDesc] = useState('');
   const [foodPrice, setFoodPrice] = useState('');
@@ -111,6 +131,7 @@ export default function AdminDashboard() {
     fetchStaff();
     fetchMenuItems();
     fetchTables();
+    fetchFeedback();
     fetchRealtimeRevenue();
   }, [router]);
 
@@ -156,16 +177,36 @@ export default function AdminDashboard() {
     }
   };
 
-  // Fetch Real-time Total Revenue from Database Orders
+  const fetchFeedback = async () => {
+    try {
+      const res = await fetch('/api/feedback');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setFeedbackList(data.data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch feedback list', err);
+    }
+  };
+
+  // Fetch Real-time Today's Revenue from Database Orders
   const fetchRealtimeRevenue = async () => {
     try {
       const res = await fetch('/api/orders');
       if (!res.ok) return;
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
+        const todayStr = new Date().toDateString();
+        
         const total = data.data
-          .filter((order: any) => order.status !== 'CANCELLED')
+          .filter((order: any) => {
+            if (order.status === 'CANCELLED') return false;
+            const orderDate = order.createdAt ? new Date(order.createdAt).toDateString() : '';
+            return orderDate === todayStr;
+          })
           .reduce((sum: number, order: any) => sum + (order.grandTotal || order.totalAmount || 0), 0);
+        
         setRealtimeRevenue(total);
       }
     } catch (err) {
@@ -399,7 +440,7 @@ export default function AdminDashboard() {
             </div>
             <p className="text-3xl font-black text-[#3d271d]">₹{realtimeRevenue.toFixed(2)}</p>
             <p className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> Calculated live from active customer orders
+              <TrendingUp className="w-3 h-3" /> Calculated live for today's orders
             </p>
           </motion.div>
 
@@ -467,6 +508,98 @@ export default function AdminDashboard() {
               </motion.div>
             </Link>
           </div>
+        </div>
+
+        {/* Customer Feedback & Reviews Section */}
+        <div className="bg-white border border-[#e8dfd1] p-6 rounded-3xl shadow-sm space-y-6">
+          <div className="flex items-center justify-between border-b border-[#f3e8d8] pb-4">
+            <div>
+              <h2 className="text-lg font-black text-[#3d271d] flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#8c5628]" /> Customer Feedback & Reviews
+              </h2>
+              <p className="text-xs text-[#8c7462]">Real-time ratings and reviews submitted by customers</p>
+            </div>
+            <span className="text-xs font-bold bg-[#f3e8d8] text-[#8c5628] px-3 py-1 rounded-xl">
+              {feedbackList.length} Total Reviews
+            </span>
+          </div>
+
+          {feedbackList.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[#8c7462] space-y-1">
+              <MessageSquare className="w-8 h-8 mx-auto opacity-30 text-[#8c5628]" />
+              <p className="font-bold text-sm text-[#3d271d]">No Customer Feedback Yet</p>
+              <p>Reviews submitted from the customer portal will appear here.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <AnimatePresence>
+                {feedbackList.map((fb) => (
+                  <motion.div
+                    key={fb._id}
+                    variants={itemVariants}
+                    layout
+                    className="p-4 bg-[#faf7f2] border border-[#e8dfd1] rounded-2xl space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-[#8c5628]" />
+                          <span className="text-xs font-black text-[#3d271d]">
+                            {fb.customerId?.name || fb.customerId?.email?.split('@')[0] || 'Anonymous Customer'}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${
+                            fb.sentiment === 'POSITIVE'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : fb.sentiment === 'NEGATIVE'
+                              ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                              : 'bg-amber-100 text-amber-800 border border-amber-200'
+                          }`}
+                        >
+                          {fb.sentiment}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 pt-1">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3 h-3 ${
+                              i < fb.rating ? 'text-amber-500 fill-amber-400' : 'text-gray-300'
+                            }`}
+                          />
+                        ))}
+                      </div>
+
+                      <p className="text-xs font-medium text-[#3d271d] italic pt-1">
+                        "{fb.reviewText || 'No comment provided.'}"
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 pt-2 border-t border-[#e8dfd1]">
+                      {fb.tags && fb.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {fb.tags.map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="text-[9px] bg-white border border-[#e8dfd1] text-[#8c7462] px-2 py-0.5 rounded-md font-bold"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center text-[10px] text-[#8c7462]">
+                        <span>Order: {fb.orderId?.orderNumber || 'N/A'}</span>
+                        <span>{new Date(fb.createdAt).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
 
         {/* Menu Items Management (Food & Drinks) */}
@@ -795,6 +928,7 @@ export default function AdminDashboard() {
                       className="w-full bg-[#faf7f2] border border-[#e8dfd1] rounded-xl px-3 py-2 text-xs font-bold"
                     >
                       <option value="Beverages & Drinks">Beverages & Drinks</option>
+                      <option value="Drinks & Juices">Drinks & Juices</option>
                       <option value="Bakery & Snacks">Bakery & Snacks</option>
                       <option value="Main Course">Main Course</option>
                       <option value="Desserts">Desserts</option>

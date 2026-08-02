@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Order from "@/models/Order";
-import { Ingredient } from "@/models/Inventory";
 import Feedback from "@/models/Feedback";
 import { generateStructuredAIResponse } from "@/lib/gemini";
 import { verifyRole } from "@/lib/auth";
@@ -18,100 +17,89 @@ export async function GET(req: Request) {
     if (!authorized) {
       return NextResponse.json(
         { error: "Access denied. Admin or Manager role required." },
-        { status: 403 },
+        { status: 403 }
       );
     }
 
-    // 1. Gather raw data from MongoDB
+    // Gather raw data from MongoDB (Last 30 days of active orders & feedback)
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
     const completedOrders = await Order.find({
-      status: "COMPLETED",
+      status: { $ne: "CANCELLED" },
       createdAt: { $gte: thirtyDaysAgo },
     }).lean();
 
-    const currentInventory = await Ingredient.find().lean();
     const customerFeedback = await Feedback.find().lean();
 
-    // Aggregations
+    // Sales & Earnings Aggregations
     const itemSalesCount: Record<string, number> = {};
+    const itemRevenueCount: Record<string, number> = {};
     let totalRevenue = 0;
 
-    completedOrders.forEach((ord) => {
-      totalRevenue += ord.grandTotal || 0;
+    completedOrders.forEach((ord: any) => {
+      const orderTotal = ord.grandTotal || ord.totalAmount || 0;
+      totalRevenue += orderTotal;
+      
       ord.items?.forEach((item: any) => {
-        itemSalesCount[item.name] =
-          (itemSalesCount[item.name] || 0) + item.quantity;
+        const qty = item.quantity || 1;
+        const price = item.price || 0;
+        itemSalesCount[item.name] = (itemSalesCount[item.name] || 0) + qty;
+        itemRevenueCount[item.name] = (itemRevenueCount[item.name] || 0) + (qty * price);
       });
     });
 
-    // Construct Context for Gemini
+    // Construct Context for Gemini (Sales, Earnings, and Growth Focus)
     const systemPrompt = `
-You are an expert Restaurant Operations & AI Analytics Advisor for a modern café.
-Analyze the provided operational data and generate actionable insights in JSON format.
+You are an expert Café Revenue Growth & Sales Strategy Advisor. 
+Analyze the provided sales data and customer feedback to generate actionable business insights focusing entirely on earnings, sales acceleration, popular products, and customer satisfaction.
 
 OPERATIONAL DATA CONTEXT:
-1. Sales Summary (Last 30 Days):
-   - Total Revenue: $${totalRevenue.toFixed(2)}
+1. Sales & Earnings Summary (Last 30 Days):
+   - Total Earnings / Revenue: ₹${totalRevenue.toFixed(2)}
    - Total Orders Completed: ${completedOrders.length}
-   - Top Sold Items Count: ${JSON.stringify(itemSalesCount)}
+   - Item Sales Volumes: ${JSON.stringify(itemSalesCount)}
+   - Item Revenue Breakdown: ${JSON.stringify(itemRevenueCount)}
 
-2. Current Ingredient Stock:
-   ${JSON.stringify(currentInventory.map((i) => ({ name: i.name, currentStock: i.currentStock, unit: i.unit, minThreshold: i.minThreshold })))}
-
-3. Customer Feedback Highlights:
-   ${JSON.stringify(customerFeedback.map((f) => ({ rating: f.rating, reviewText: f.reviewText, tags: f.tags })))}
+2. Customer Feedback Data:
+   - Total Reviews: ${customerFeedback.length}
+   - Feedback Details: ${JSON.stringify(customerFeedback.map((f: any) => ({ rating: f.rating, reviewText: f.reviewText, tags: f.tags })))}
 
 TASK:
-- Identify items at risk of stockout within 48 hours based on sales velocity.
-- Summarize customer sentiment strengths and recurring complaints.
-- Recommend targeted promotions or combos to boost slow-moving menu items during off-peak hours.
+- Provide an Executive Summary highlighting overall financial health, top revenue drivers, and earnings performance based on the active sales data.
+- For "topSellingProducts", analyze which items drive the most sales/earnings and give a brief growth insight for each.
+- For "salesGrowthStrategies", recommend concrete, high-impact marketing, combo deals, or loyalty initiatives to increase total sales and average order value.
+- Summarize customer sentiment strengths and areas for improvement to help drive repeat purchases.
 `;
 
-    // Define JSON Output Schema
+    // Define JSON Output Schema (Sales & Revenue Focus)
     const responseSchema = {
       type: "OBJECT",
       properties: {
         executiveSummary: { type: "STRING" },
-        stockoutAlerts: {
-          type: "ARRAY",
-          items: {
-            type: "OBJECT",
-            properties: {
-              ingredientName: { type: "STRING" },
-              riskLevel: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] },
-              estimatedDaysRemaining: { type: "NUMBER" },
-              recommendation: { type: "STRING" },
-            },
-            required: ["ingredientName", "riskLevel", "recommendation"],
-          },
-        },
-        demandForecast: {
+        topSellingProducts: {
           type: "ARRAY",
           items: {
             type: "OBJECT",
             properties: {
               itemName: { type: "STRING" },
-              trend: {
-                type: "STRING",
-                enum: ["SURGING", "STABLE", "DECLINING"],
-              },
-              insight: { type: "STRING" },
+              unitsSold: { type: "NUMBER" },
+              revenueGenerated: { type: "STRING" },
+              performanceInsight: { type: "STRING" },
             },
-            required: ["itemName", "trend", "insight"],
+            required: ["itemName", "unitsSold", "revenueGenerated", "performanceInsight"],
           },
         },
-        suggestedPromotions: {
+        salesGrowthStrategies: {
           type: "ARRAY",
           items: {
             type: "OBJECT",
             properties: {
-              title: { type: "STRING" },
+              strategyTitle: { type: "STRING" },
               description: { type: "STRING" },
-              expectedRevenueLift: { type: "STRING" },
+              expectedImpact: { type: "STRING" },
             },
-            required: ["title", "description"],
+            required: ["strategyTitle", "description", "expectedImpact"],
           },
         },
         customerSentimentSummary: {
@@ -125,17 +113,16 @@ TASK:
       },
       required: [
         "executiveSummary",
-        "stockoutAlerts",
-        "demandForecast",
-        "suggestedPromotions",
+        "topSellingProducts",
+        "salesGrowthStrategies",
         "customerSentimentSummary",
       ],
     };
 
-    // 2. Call Gemini API using structured response helper
+    // Call Gemini API using the updated model identifier
     const aiAnalysis = await generateStructuredAIResponse(
       systemPrompt,
-      responseSchema,
+      responseSchema
     );
 
     return NextResponse.json({
@@ -144,6 +131,7 @@ TASK:
       analytics: aiAnalysis,
     });
   } catch (error: any) {
+    console.error("AI Insights API Error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
