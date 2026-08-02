@@ -191,18 +191,17 @@ export default function CustomerDashboard() {
 
   if (!user) return null;
 
-  // Robust Role & Display Name Resolution to prevent fallback bugs
-  const emailPrefix = user.email ? user.email.split('@')[0] : '';
-  const isAdminUser =
-    user.role === 'ADMIN' ||
-    /admin/i.test(user.name || '') ||
-    /admin/i.test(emailPrefix);
+  // If user is explicitly an Admin or Manager, redirect them back to admin control
+  if (user.role === 'ADMIN' || user.role === 'MANAGER') {
+    router.replace('/admin/dashboard');
+    return null;
+  }
 
-  const displayName = isAdminUser
-    ? 'Valued Guest'
-    : user.name && user.name !== 'Cafe Admin'
+  const displayName = user.name
     ? user.name
-    : emailPrefix || 'Customer';
+    : user.email
+    ? user.email.split('@')[0]
+    : 'Customer';
 
   const loyaltyBalance = user.loyaltyPoints ?? 0;
   const rupeeDiscountValue = loyaltyBalance.toFixed(2);
