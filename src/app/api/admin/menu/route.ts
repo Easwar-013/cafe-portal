@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     const newItem = await MenuItem.create({
       name,
-      description: description || 'Artisanal cafe delicacy',
+      description: description || '', // Optional description, defaults to empty string if left blank
       price: parseFloat(price),
       category: category._id,
       isVeg: isVeg !== undefined ? isVeg : true,
@@ -67,7 +67,7 @@ export async function PUT(req: NextRequest) {
       id,
       {
         name,
-        description: description || '',
+        description: description || '', // Optional description
         price: parseFloat(price),
         category: category._id,
         isVeg: isVeg !== undefined ? isVeg : true,
