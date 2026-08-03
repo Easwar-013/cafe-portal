@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Coffee, Lock, Mail, User, Phone, ArrowRight, Loader2, CheckCircle2 } from 'lucide-react';
 
 export default function AuthPage() {
@@ -62,12 +62,10 @@ export default function AuthPage() {
 
       if (res.ok) {
         if (isRegister) {
-          // Switch to Login Tab on Successful Registration
           setSuccessMsg('Account created successfully! Please sign in with your credentials.');
           setIsRegister(false);
           setPassword('');
         } else if (data.token) {
-          // Standard Login Flow
           localStorage.setItem('token', data.token);
           localStorage.setItem('user', JSON.stringify(data.user));
 
@@ -99,30 +97,50 @@ export default function AuthPage() {
       className="min-h-screen bg-[#faf7f2] flex items-center justify-center p-4 text-[#3d271d] font-sans"
       suppressHydrationWarning
     >
-      <div
-        className="bg-white border border-[#e8dfd1] rounded-3xl p-8 max-w-md w-full shadow-xl space-y-6"
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.4, ease: 'easeOut' }}
+        className="bg-white border border-[#e8dfd1] rounded-3xl p-8 max-w-md w-full shadow-xl space-y-6 overflow-hidden"
         suppressHydrationWarning
       >
         {/* Café Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 bg-[#f3e8d8] text-[#8c5628] rounded-2xl mb-1 shadow-inner">
+          <motion.div
+            initial={{ scale: 0.8 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+            className="inline-flex p-3 bg-[#f3e8d8] text-[#8c5628] rounded-2xl mb-1 shadow-inner"
+          >
             <Coffee className="w-8 h-8" />
-          </div>
+          </motion.div>
           <h1 className="text-2xl font-black text-[#3d271d] tracking-tight">Artisan Café Portal</h1>
-          <p className="text-xs text-[#8c7462]">
+          <motion.p
+            key={isRegister ? 'reg' : 'login'}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="text-xs text-[#8c7462]"
+          >
             {isRegister
               ? 'Create a customer account to order & earn loyalty points'
               : 'Welcome back! Sign in to view your dashboard.'}
-          </p>
+          </motion.p>
         </div>
 
-        {/* Tab Toggle: Sign In vs Register */}
+        {/* Tab Toggle: Sign In vs Register with smooth layout animation */}
         <div
-          className="flex bg-[#f3e8d8]/60 p-1 rounded-2xl border border-[#e8dfd1]"
+          className="flex relative bg-[#f3e8d8]/60 p-1.5 rounded-2xl border border-[#e8dfd1]"
           suppressHydrationWarning
         >
-          <motion.button
-            whileTap={{ scale: 0.95 }}
+          {/* Animated active background pill */}
+          <motion.div
+            className="absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] bg-white rounded-xl shadow-md z-0"
+            animate={{ left: isRegister ? 'calc(50% + 3px)' : '6px' }}
+            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          />
+
+          <button
             type="button"
             suppressHydrationWarning
             onClick={() => {
@@ -130,14 +148,13 @@ export default function AuthPage() {
               setError('');
               setSuccessMsg('');
             }}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
-              !isRegister ? 'bg-white text-[#3d271d] shadow-md' : 'text-[#8c7462] hover:text-[#3d271d]'
+            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-colors relative z-10 cursor-pointer ${
+              !isRegister ? 'text-[#3d271d]' : 'text-[#8c7462] hover:text-[#3d271d]'
             }`}
           >
             Sign In
-          </motion.button>
-          <motion.button
-            whileTap={{ scale: 0.95 }}
+          </button>
+          <button
             type="button"
             suppressHydrationWarning
             onClick={() => {
@@ -145,36 +162,50 @@ export default function AuthPage() {
               setError('');
               setSuccessMsg('');
             }}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
-              isRegister ? 'bg-white text-[#3d271d] shadow-md' : 'text-[#8c7462] hover:text-[#3d271d]'
+            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-colors relative z-10 cursor-pointer ${
+              isRegister ? 'text-[#3d271d]' : 'text-[#8c7462] hover:text-[#3d271d]'
             }`}
           >
             Create Account
-          </motion.button>
+          </button>
         </div>
 
         {/* Success Banner */}
-        {successMsg && (
-          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs text-center font-bold flex items-center justify-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            <span>{successMsg}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {successMsg && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs text-center font-bold flex items-center justify-center gap-2 overflow-hidden"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <span>{successMsg}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Error Alert */}
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs text-center font-semibold">
-            {error}
-          </div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs text-center font-semibold overflow-hidden"
+            >
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Google OAuth Button */}
         <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.96 }}
+          whileHover={{ scale: 1.02, backgroundColor: '#f9fafb' }}
+          whileTap={{ scale: 0.97 }}
           type="button"
           onClick={handleGoogleSignIn}
-          className="w-full py-2.5 px-4 bg-white hover:bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-gray-700 transition flex items-center justify-center gap-3 shadow-sm cursor-pointer"
+          className="w-full py-2.5 px-4 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-700 transition flex items-center justify-center gap-3 shadow-sm cursor-pointer"
           suppressHydrationWarning
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -207,23 +238,30 @@ export default function AuthPage() {
 
         {/* Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-4" suppressHydrationWarning>
-          {isRegister && (
-            <div>
-              <label className="block text-xs font-bold text-[#3d271d] mb-1">Full Name</label>
-              <div className="relative">
-                <User className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
-                  placeholder="John Doe"
-                  suppressHydrationWarning
-                />
-              </div>
-            </div>
-          )}
+          <AnimatePresence mode="popLayout">
+            {isRegister && (
+              <motion.div
+                initial={{ opacity: 0, y: -10, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: 'auto' }}
+                exit={{ opacity: 0, y: -10, height: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <label className="block text-xs font-bold text-[#3d271d] mb-1">Full Name</label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required={isRegister}
+                    className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
+                    placeholder="John Doe"
+                    suppressHydrationWarning
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div>
             <label className="block text-xs font-bold text-[#3d271d] mb-1">
@@ -243,23 +281,30 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {isRegister && (
-            <div>
-              <label className="block text-xs font-bold text-[#3d271d] mb-1">Phone Number</label>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                  className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
-                  placeholder="9874562133"
-                  suppressHydrationWarning
-                />
-              </div>
-            </div>
-          )}
+          <AnimatePresence mode="popLayout">
+            {isRegister && (
+              <motion.div
+                initial={{ opacity: 0, y: -10, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: 'auto' }}
+                exit={{ opacity: 0, y: -10, height: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <label className="block text-xs font-bold text-[#3d271d] mb-1">Phone Number</label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    required={isRegister}
+                    className="w-full bg-[#fcfbfa] border border-[#e8dfd1] rounded-xl pl-9 pr-3 py-2 text-sm text-[#3d271d] focus:outline-none focus:border-[#8c5628] transition"
+                    placeholder="9874562133"
+                    suppressHydrationWarning
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div>
             <label className="block text-xs font-bold text-[#3d271d] mb-1">Password</label>
@@ -280,6 +325,7 @@ export default function AuthPage() {
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 17 }}
             type="submit"
             disabled={loading}
             suppressHydrationWarning
@@ -288,13 +334,18 @@ export default function AuthPage() {
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <>
+              <motion.div
+                key={isRegister ? 'reg-btn' : 'login-btn'}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-2"
+              >
                 {isRegister ? 'Create Account' : 'Sign In'} <ArrowRight className="w-4 h-4" />
-              </>
+              </motion.div>
             )}
           </motion.button>
         </form>
-      </div>
+      </motion.div>
     </div>
   );
 }

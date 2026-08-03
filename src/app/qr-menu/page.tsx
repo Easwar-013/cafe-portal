@@ -13,12 +13,12 @@ import {
   Loader2,
   CheckCircle2,
   Trash2,
-  ChevronUp,
-  ChevronDown,
   UtensilsCrossed,
   Sparkles,
   ShoppingBag,
   Award,
+  X,
+  MapPin,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -69,7 +69,7 @@ export default function PublicQRMenu() {
   const [ordering, setOrdering] = useState(false);
   const [placedOrderCount, setPlacedOrderCount] = useState<number>(0);
   const [orderSuccess, setOrderSuccess] = useState(false);
-  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [cart, setCart] = useState<{ item: MenuItem; quantity: number }[]>([]);
 
   // Loyalty Points State
@@ -133,6 +133,10 @@ export default function PublicQRMenu() {
     }
   };
 
+  // Find current selected table's floor section
+  const currentTableObj = tables.find((t) => t.tableNumber === tableNumber);
+  const currentTableSection = currentTableObj?.floorSection || 'Main Dining';
+
   // Cart Handlers
   const getItemQuantity = (itemId: string) => {
     return cart.find((c) => c.item._id === itemId)?.quantity || 0;
@@ -180,6 +184,7 @@ export default function PublicQRMenu() {
       const orderPayload = {
         orderType: 'DINE_IN',
         tableNumber: tableNumber,
+        floorSection: currentTableSection,
         customerId: customerId || undefined,
         pointsToRedeem: pointsToUse,
         discountAmount: discountAmount,
@@ -202,7 +207,7 @@ export default function PublicQRMenu() {
 
       if (res.ok && data.success) {
         setCart([]);
-        setIsCartOpen(false);
+        setIsCheckoutOpen(false);
         setRedeemPoints(false);
         setPlacedOrderCount((prev) => prev + 1);
         setOrderSuccess(true);
@@ -227,8 +232,8 @@ export default function PublicQRMenu() {
           const categoryName = typeof item.category === 'object' && item.category?.name ? item.category.name : (cat.name || '');
           const isDrinkCategory = /beverage|drink|tea|coffee|chai/i.test(categoryName);
 
-          if (dietaryFilter === 'VEG') return item.isVeg;
-          if (dietaryFilter === 'NON_VEG') return !item.isVeg;
+          if (dietaryFilter === 'VEG') return !isDrinkCategory && item.isVeg;
+          if (dietaryFilter === 'NON_VEG') return !isDrinkCategory && !item.isVeg;
           if (dietaryFilter === 'DRINK') return isDrinkCategory;
           return true;
         }),
@@ -260,23 +265,26 @@ export default function PublicQRMenu() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-[#faf7f2] border border-[#e8dfd1] px-3 py-1.5 rounded-2xl shadow-sm">
-            <span className="text-[10px] font-black text-[#8c7462] uppercase tracking-wider">Table:</span>
-            <select
-              value={tableNumber}
-              onChange={(e) => setTableNumber(e.target.value)}
-              className="bg-transparent text-xs font-black text-[#8c5628] focus:outline-none cursor-pointer"
-            >
-              {tables.length === 0 ? (
-                <option value="1">Table 1</option>
-              ) : (
-                tables.map((tbl) => (
-                  <option key={tbl._id} value={tbl.tableNumber}>
-                    Table {tbl.tableNumber}
-                  </option>
-                ))
-              )}
-            </select>
+          <div className="flex items-center gap-2 bg-[#faf7f2] border border-[#e8dfd1] px-3 py-1.5 rounded-2xl shadow-sm">
+            <MapPin className="w-3.5 h-3.5 text-[#8c5628]" />
+            <div className="flex flex-col">
+              <span className="text-[9px] font-black text-[#8c7462] uppercase leading-none">Sitting Area:</span>
+              <select
+                value={tableNumber}
+                onChange={(e) => setTableNumber(e.target.value)}
+                className="bg-transparent text-xs font-black text-[#8c5628] focus:outline-none cursor-pointer mt-0.5"
+              >
+                {tables.length === 0 ? (
+                  <option value="1">Table 1 (Main Dining)</option>
+                ) : (
+                  tables.map((tbl) => (
+                    <option key={tbl._id} value={tbl.tableNumber}>
+                      Table {tbl.tableNumber} — {tbl.floorSection}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
           </div>
         </div>
       </header>
@@ -298,7 +306,7 @@ export default function PublicQRMenu() {
                     Order #{placedOrderCount} Placed Successfully!
                   </p>
                   <p className="text-[11px] text-emerald-700 font-medium">
-                    Sent to Kitchen for Table {tableNumber}.
+                    Sent to Kitchen for Table {tableNumber} ({currentTableSection}).
                   </p>
                 </div>
               </div>
@@ -319,7 +327,7 @@ export default function PublicQRMenu() {
           <div className="p-3 bg-[#f3e8d8]/80 border border-[#e8dfd1] rounded-2xl flex items-center justify-between text-xs font-bold text-[#8c5628]">
             <span className="flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-[#8c5628]" />
-              {placedOrderCount} order{placedOrderCount > 1 ? 's' : ''} sent to kitchen for Table {tableNumber}
+              {placedOrderCount} order{placedOrderCount > 1 ? 's' : ''} sent to kitchen for Table {tableNumber} ({currentTableSection})
             </span>
             <Link href="/customer/dashboard" className="underline text-[#72431d] font-black">
               View Active Orders
@@ -414,6 +422,8 @@ export default function PublicQRMenu() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {cat.items?.map((item) => {
                     const qty = getItemQuantity(item._id);
+                    const categoryName = typeof item.category === 'object' && item.category?.name ? item.category.name : (cat.name || '');
+                    const isDrink = /beverage|drink|tea|coffee|chai/i.test(categoryName);
 
                     return (
                       <motion.div
@@ -440,19 +450,28 @@ export default function PublicQRMenu() {
 
                         <div className="space-y-1 flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
-                                item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'
-                              }`}
-                            />
+                            {!isDrink && (
+                              <span
+                                className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                                  item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                              />
+                            )}
                             <h3 className="font-bold text-sm text-[#3d271d] truncate">{item.name}</h3>
                           </div>
                           <p className="text-xs text-[#8c7462] leading-relaxed font-medium line-clamp-2">
                             {item.description || 'Freshly prepared cafe delicacy'}
                           </p>
-                          <p className="text-sm font-black text-[#8c5628] pt-1">
-                            ₹{item.price.toFixed(2)}
-                          </p>
+                          <div className="flex items-center gap-2 pt-1">
+                            <p className="text-sm font-black text-[#8c5628]">
+                              ₹{item.price.toFixed(2)}
+                            </p>
+                            {isDrink && (
+                              <span className="text-[9px] bg-[#f3e8d8] text-[#8c5628] font-bold px-2 py-0.5 rounded-md">
+                                Drink
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         {qty === 0 ? (
@@ -495,7 +514,7 @@ export default function PublicQRMenu() {
         )}
       </main>
 
-      {/* Floating Bottom Cart & Drawer */}
+      {/* Standard Floating Bottom Bar (Always Visible when items in cart) */}
       <AnimatePresence>
         {cart.length > 0 && (
           <motion.div
@@ -505,117 +524,12 @@ export default function PublicQRMenu() {
             transition={{ type: 'spring', stiffness: 350, damping: 28 }}
             className="fixed bottom-0 left-0 right-0 z-50 p-4 max-w-4xl mx-auto"
           >
-            <AnimatePresence>
-              {isCartOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className="bg-white border border-[#e8dfd1] rounded-3xl p-5 mb-3 shadow-2xl space-y-4 max-h-96 overflow-y-auto"
-                >
-                  <div className="flex justify-between items-center border-b border-[#f3e8d8] pb-3">
-                    <div className="flex items-center gap-2">
-                      <ShoppingCart className="w-4 h-4 text-[#8c5628]" />
-                      <h3 className="font-black text-sm text-[#3d271d]">
-                        Your Cart Summary ({cart.length} unique items, {totalItemCount} total)
-                      </h3>
-                    </div>
-                    <button
-                      onClick={clearCart}
-                      className="text-xs text-rose-600 font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> Clear All
-                    </button>
-                  </div>
-
-                  {/* Cart Items List */}
-                  <div className="space-y-3">
-                    {cart.map((c) => (
-                      <div key={c.item._id} className="flex justify-between items-center text-xs">
-                        <div className="flex-1">
-                          <p className="font-bold text-[#3d271d]">{c.item.name}</p>
-                          <p className="text-[10px] text-[#8c7462]">
-                            ₹{c.item.price.toFixed(2)} x {c.quantity}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center bg-[#faf7f2] border border-[#e8dfd1] rounded-xl p-0.5">
-                          <button
-                            onClick={() => updateQuantity(c.item, -1)}
-                            className="p-1 text-[#8c5628] hover:bg-[#f3e8d8] rounded-lg transition cursor-pointer"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="px-2 font-black text-[#3d271d]">{c.quantity}</span>
-                          <button
-                            onClick={() => updateQuantity(c.item, 1)}
-                            className="p-1 text-[#8c5628] hover:bg-[#f3e8d8] rounded-lg transition cursor-pointer"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-
-                        <p className="font-black text-[#8c5628] w-16 text-right">
-                          ₹{(c.item.price * c.quantity).toFixed(2)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Loyalty Points Redemption Toggle Switch */}
-                  {availablePoints > 0 && (
-                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-amber-500 text-white rounded-xl">
-                          <Award className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <p className="text-xs font-black text-[#3d271d]">
-                            Redeem Loyalty Points
-                          </p>
-                          <p className="text-[10px] text-[#8c7462] font-semibold">
-                            You have {availablePoints} pts available (Save up to ₹{maxDiscountAllowed.toFixed(2)})
-                          </p>
-                        </div>
-                      </div>
-
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={redeemPoints}
-                          onChange={(e) => setRedeemPoints(e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#8c5628]" />
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Billing Breakdown */}
-                  {discountAmount > 0 && (
-                    <div className="pt-2 border-t border-[#f3e8d8] space-y-1 text-xs">
-                      <div className="flex justify-between text-[#8c7462]">
-                        <span>Subtotal:</span>
-                        <span>₹{rawCartTotal.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-emerald-700 font-bold">
-                        <span>Loyalty Discount ({pointsToUse} pts):</span>
-                        <span>-₹{discountAmount.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Floating Bottom Cart Bar */}
             <div className="bg-[#8c5628] text-white p-4 rounded-3xl flex items-center justify-between shadow-2xl font-bold">
               <button
-                onClick={() => setIsCartOpen(!isCartOpen)}
+                onClick={() => setIsCheckoutOpen(true)}
                 className="flex items-center gap-3 text-left hover:opacity-90 transition cursor-pointer"
               >
-                <div className="p-2 bg-white/20 rounded-2xl relative">
+                <div className="p-2.5 bg-white/20 rounded-2xl relative">
                   <ShoppingCart className="w-5 h-5 text-white" />
                   <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-[#3d271d] text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center">
                     {totalItemCount}
@@ -623,7 +537,7 @@ export default function PublicQRMenu() {
                 </div>
                 <div>
                   <p className="text-xs text-amber-100 flex items-center gap-1">
-                    Table {tableNumber} • {cart.length} Types {isCartOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                    Table {tableNumber} ({currentTableSection}) • {cart.length} Item Type{cart.length > 1 ? 's' : ''}
                   </p>
                   <p className="text-base font-black text-white">
                     ₹{finalPayableTotal.toFixed(2)} Total
@@ -639,13 +553,161 @@ export default function PublicQRMenu() {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={handlePlaceOrder}
-                disabled={ordering}
+                onClick={() => setIsCheckoutOpen(true)}
                 className="px-6 py-3 bg-white text-[#8c5628] hover:bg-amber-50 rounded-2xl text-xs font-black transition shadow-md flex items-center gap-2 cursor-pointer"
               >
-                {ordering ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Place Order →'}
+                View Cart & Checkout →
               </motion.button>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Standard Full Checkout Modal / Drawer */}
+      <AnimatePresence>
+        {isCheckoutOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end md:items-center justify-center p-0 md:p-4"
+          >
+            <motion.div
+              initial={{ y: 300, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 300, opacity: 0 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="bg-white border border-[#e8dfd1] rounded-t-3xl md:rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-6 max-h-[85vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center border-b border-[#f3e8d8] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-[#f3e8d8] text-[#8c5628] rounded-xl">
+                    <ShoppingCart className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-base text-[#3d271d]">Review Your Order</h3>
+                    <p className="text-[11px] text-[#8c7462]">
+                      Table {tableNumber} ({currentTableSection}) • {totalItemCount} items selected
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsCheckoutOpen(false)}
+                  className="p-1.5 bg-[#faf7f2] hover:bg-[#f3e8d8] text-[#3d271d] rounded-full transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Cart Items List */}
+              <div className="space-y-3.5 max-h-60 overflow-y-auto pr-1">
+                {cart.map((c) => (
+                  <div key={c.item._id} className="flex justify-between items-center bg-[#faf7f2] p-3 rounded-2xl border border-[#e8dfd1]">
+                    <div className="flex-1 pr-2">
+                      <p className="font-bold text-xs text-[#3d271d]">{c.item.name}</p>
+                      <p className="text-[11px] text-[#8c5628] font-black">
+                        ₹{c.item.price.toFixed(2)} each
+                      </p>
+                    </div>
+
+                    <div className="flex items-center bg-white border border-[#e8dfd1] rounded-xl p-1 shadow-sm">
+                      <button
+                        onClick={() => updateQuantity(c.item, -1)}
+                        className="p-1 text-[#8c5628] hover:bg-[#f3e8d8] rounded-lg transition cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-3 font-black text-xs text-[#3d271d]">{c.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(c.item, 1)}
+                        className="p-1 text-[#8c5628] hover:bg-[#f3e8d8] rounded-lg transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <p className="font-black text-xs text-[#8c5628] w-16 text-right">
+                      ₹{(c.item.price * c.quantity).toFixed(2)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Clear Cart option */}
+              <div className="flex justify-between items-center text-xs">
+                <button
+                  onClick={clearCart}
+                  className="text-rose-600 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Clear Cart
+                </button>
+                <span className="text-[#8c7462] font-semibold">{totalItemCount} total items</span>
+              </div>
+
+              {/* Loyalty Points Redemption Toggle Switch */}
+              {availablePoints > 0 && (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-amber-500 text-white rounded-xl">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-[#3d271d]">
+                        Redeem Loyalty Points
+                      </p>
+                      <p className="text-[10px] text-[#8c7462] font-semibold">
+                        You have {availablePoints} pts available (Save up to ₹{maxDiscountAllowed.toFixed(2)})
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={redeemPoints}
+                      onChange={(e) => setRedeemPoints(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#8c5628]" />
+                  </label>
+                </div>
+              )}
+
+              {/* Billing Summary Breakdown */}
+              <div className="bg-[#faf7f2] p-4 rounded-2xl border border-[#e8dfd1] space-y-2 text-xs">
+                <div className="flex justify-between text-[#8c7462]">
+                  <span>Subtotal Amount:</span>
+                  <span className="font-bold text-[#3d271d]">₹{rawCartTotal.toFixed(2)}</span>
+                </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-bold">
+                    <span>Loyalty Points Discount ({pointsToUse} pts):</span>
+                    <span>-₹{discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-[#e8dfd1] flex justify-between items-center text-sm font-black text-[#3d271d]">
+                  <span>Final Payable Total:</span>
+                  <span className="text-base text-[#8c5628]">₹{finalPayableTotal.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Submit Order Button */}
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={handlePlaceOrder}
+                disabled={ordering}
+                className="w-full py-4 bg-[#8c5628] hover:bg-[#72431d] text-white text-xs font-black rounded-2xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {ordering ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Submitting Order...
+                  </>
+                ) : (
+                  `Place Order for Table ${tableNumber} (${currentTableSection}) (₹${finalPayableTotal.toFixed(2)}) →`
+                )}
+              </motion.button>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

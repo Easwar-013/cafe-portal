@@ -236,11 +236,10 @@ export default function AdminDashboard() {
     setFoodName(item.name);
     setFoodDesc(item.description || '');
     setFoodPrice(item.price.toString());
-    setFoodCategory(
-      typeof item.category === 'object' && item.category?.name
-        ? item.category.name
-        : 'Beverages & Drinks'
-    );
+    const catName = typeof item.category === 'object' && item.category?.name
+      ? item.category.name
+      : 'Beverages & Drinks';
+    setFoodCategory(catName);
     setFoodDietType(item.isVeg ? 'VEG' : 'NON_VEG');
     setFoodImage(item.image || '');
     setFormError('');
@@ -298,6 +297,8 @@ export default function AdminDashboard() {
     setSubmitting(true);
     setFormError('');
 
+    const isDrinkCategory = foodCategory === 'Beverages & Drinks' || foodCategory === 'Drinks & Juices';
+
     try {
       const isEdit = Boolean(editingFoodId);
       const res = await fetch('/api/admin/menu', {
@@ -309,7 +310,8 @@ export default function AdminDashboard() {
           description: foodDesc,
           price: foodPrice,
           categoryName: foodCategory,
-          isVeg: foodDietType === 'VEG',
+          // If it's a drink category, we treat isVeg as true or neutral so it bypasses veg/non-veg tags
+          isVeg: isDrinkCategory ? true : foodDietType === 'VEG',
           image: foodImage,
         }),
       });
@@ -391,6 +393,8 @@ export default function AdminDashboard() {
   };
 
   if (!user) return null;
+
+  const isCurrentDrinkCategory = foodCategory === 'Beverages & Drinks' || foodCategory === 'Drinks & Juices';
 
   return (
     <div className="min-h-screen bg-[#faf7f2] text-[#3d271d] font-sans pb-12">
@@ -629,56 +633,68 @@ export default function AdminDashboard() {
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
           >
             <AnimatePresence>
-              {menuItems.map((item) => (
-                <motion.div
-                  key={item._id}
-                  variants={itemVariants}
-                  layout
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  className="p-4 bg-[#faf7f2] border border-[#e8dfd1] rounded-2xl flex items-center gap-3"
-                >
-                  {/* Product Thumbnail Image */}
-                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#e8dfd1] flex-shrink-0 border border-[#e8dfd1]">
-                    <img
-                      src={item.image || 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=300&q=80'}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=300&q=80';
-                      }}
-                    />
-                  </div>
+              {menuItems.map((item) => {
+                const categoryName = typeof item.category === 'object' && item.category?.name ? item.category.name : '';
+                const isDrink = /beverage|drink|tea|coffee|chai/i.test(categoryName);
 
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                      <h4 className="font-bold text-xs text-[#3d271d] truncate">{item.name}</h4>
+                return (
+                  <motion.div
+                    key={item._id}
+                    variants={itemVariants}
+                    layout
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    className="p-4 bg-[#faf7f2] border border-[#e8dfd1] rounded-2xl flex items-center gap-3"
+                  >
+                    {/* Product Thumbnail Image */}
+                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#e8dfd1] flex-shrink-0 border border-[#e8dfd1]">
+                      <img
+                        src={item.image || 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=300&q=80'}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=300&q=80';
+                        }}
+                      />
                     </div>
-                    <p className="text-[11px] text-[#8c7462] line-clamp-1">{item.description}</p>
-                    <p className="text-xs font-black text-[#8c5628]">₹{item.price.toFixed(2)}</p>
-                  </div>
 
-                  {/* Edit & Delete Action Buttons */}
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <motion.button
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => handleEditFoodClick(item)}
-                      className="p-2 bg-white hover:bg-[#f3e8d8] text-[#8c5628] rounded-xl border border-[#e8dfd1] transition cursor-pointer"
-                      title="Edit Item"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </motion.button>
-                    <motion.button
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => handleDeleteFood(item._id, item.name)}
-                      className="p-2 bg-white hover:bg-rose-50 text-rose-600 rounded-xl border border-rose-200 transition cursor-pointer"
-                      title="Delete Item"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </motion.button>
-                  </div>
-                </motion.div>
-              ))}
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        {!isDrink && (
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        )}
+                        <h4 className="font-bold text-xs text-[#3d271d] truncate">{item.name}</h4>
+                      </div>
+                      <p className="text-[11px] text-[#8c7462] line-clamp-1">{item.description}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-black text-[#8c5628]">₹{item.price.toFixed(2)}</p>
+                        <span className="text-[9px] bg-[#f3e8d8] text-[#8c5628] font-bold px-2 py-0.5 rounded-md">
+                          {categoryName || 'General'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Edit & Delete Action Buttons */}
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <motion.button
+                        whileTap={{ scale: 0.9 }}
+                        onClick={() => handleEditFoodClick(item)}
+                        className="p-2 bg-white hover:bg-[#f3e8d8] text-[#8c5628] rounded-xl border border-[#e8dfd1] transition cursor-pointer"
+                        title="Edit Item"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </motion.button>
+                      <motion.button
+                        whileTap={{ scale: 0.9 }}
+                        onClick={() => handleDeleteFood(item._id, item.name)}
+                        className="p-2 bg-white hover:bg-rose-50 text-rose-600 rounded-xl border border-rose-200 transition cursor-pointer"
+                        title="Delete Item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           </motion.div>
         </div>
@@ -936,31 +952,34 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#3d271d] mb-1.5">Dietary Type</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label
-                      onClick={() => setFoodDietType('VEG')}
-                      className={`flex items-center justify-center gap-2 p-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
-                        foodDietType === 'VEG'
-                          ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                          : 'bg-[#faf7f2] border-[#e8dfd1] text-[#8c7462]'
-                      }`}
-                    >
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Veg
-                    </label>
-                    <label
-                      onClick={() => setFoodDietType('NON_VEG')}
-                      className={`flex items-center justify-center gap-2 p-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
-                        foodDietType === 'NON_VEG'
-                          ? 'bg-rose-50 border-rose-500 text-rose-800'
-                          : 'bg-[#faf7f2] border-[#e8dfd1] text-[#8c7462]'
-                      }`}
-                    >
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Non-Veg
-                    </label>
+                {/* Conditionally hide Dietary Type when a drink category is selected */}
+                {!isCurrentDrinkCategory && (
+                  <div>
+                    <label className="block text-xs font-bold text-[#3d271d] mb-1.5">Dietary Type</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label
+                        onClick={() => setFoodDietType('VEG')}
+                        className={`flex items-center justify-center gap-2 p-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          foodDietType === 'VEG'
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                            : 'bg-[#faf7f2] border-[#e8dfd1] text-[#8c7462]'
+                        }`}
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Veg
+                      </label>
+                      <label
+                        onClick={() => setFoodDietType('NON_VEG')}
+                        className={`flex items-center justify-center gap-2 p-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          foodDietType === 'NON_VEG'
+                            ? 'bg-rose-50 border-rose-500 text-rose-800'
+                            : 'bg-[#faf7f2] border-[#e8dfd1] text-[#8c7462]'
+                        }`}
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Non-Veg
+                      </label>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <motion.button
                   whileHover={{ scale: 1.02 }}

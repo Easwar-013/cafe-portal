@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       phone: phone || "0000000000",
       passwordHash,
       role: role.toUpperCase(),
-      loyaltyPoints: 100, // Welcome loyalty bonus
+      loyaltyPoints:0, // Welcome loyalty bonus
     });
 
     // Generate JWT token

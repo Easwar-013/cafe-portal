@@ -53,6 +53,9 @@ export default function KitchenDisplaySystem() {
   const [filter, setFilter] = useState<"ALL" | "PREPARING" | "PENDING">("ALL");
   const [now, setNow] = useState<number>(Date.now());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  
+  // Lock to prevent background polling from overwriting recent manual clicks
+  const isUpdatingRef = useRef<boolean>(false);
 
   // Play Kitchen Order Notification Audio Chime
   const playChime = () => {
@@ -76,7 +79,6 @@ export default function KitchenDisplaySystem() {
   };
 
   useEffect(() => {
-    // 1. User Session Check
     const storedUser = localStorage.getItem("user");
     if (storedUser) {
       try {
@@ -86,10 +88,8 @@ export default function KitchenDisplaySystem() {
       }
     }
 
-    // 2. Fetch Initial Orders
     fetchActiveOrders();
 
-    // 3. Connect Socket.IO Server
     const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3000", {
       transports: ["websocket", "polling"],
       reconnectionAttempts: 10,
@@ -100,21 +100,21 @@ export default function KitchenDisplaySystem() {
       socket.emit("join_room", "kds_room");
     });
 
-    socket.on("order:new", (newOrder: Order) => {
+    socket.on("order:new", () => {
       playChime();
-      fetchActiveOrders();
+      if (!isUpdatingRef.current) fetchActiveOrders();
     });
 
     socket.on("order:status_updated", () => {
-      fetchActiveOrders();
+      if (!isUpdatingRef.current) fetchActiveOrders();
     });
 
-    // 4. Live Polling Fallback (Every 3 Seconds)
     const pollInterval = setInterval(() => {
-      fetchActiveOrders();
+      if (!isUpdatingRef.current) {
+        fetchActiveOrders();
+      }
     }, 3000);
 
-    // 5. Live Preparation Timer Interval (Every 10 Seconds)
     const timerInterval = setInterval(() => {
       setNow(Date.now());
     }, 10000);
@@ -127,6 +127,7 @@ export default function KitchenDisplaySystem() {
   }, [soundEnabled]);
 
   const fetchActiveOrders = async () => {
+    if (isUpdatingRef.current) return;
     try {
       const res = await fetch("/api/orders", { cache: "no-store" });
       const data = await res.json();
@@ -141,8 +142,10 @@ export default function KitchenDisplaySystem() {
     }
   };
 
-  // Immediate Optimistic Local State Update
+  // Immediate Optimistic Local State Update with Lock Protection
   const updateOrderStatus = async (orderId: string, newStatus: Order["status"]) => {
+    isUpdatingRef.current = true; // Lock background polling
+
     setOrders((prev) =>
       prev
         .map((o) => (o._id === orderId ? { ...o, status: newStatus } : o))
@@ -156,10 +159,17 @@ export default function KitchenDisplaySystem() {
         body: JSON.stringify({ status: newStatus }),
       });
 
-      if (!res.ok) fetchActiveOrders();
+      if (!res.ok) {
+        await fetchActiveOrders();
+      }
     } catch (err) {
       console.error("Failed to update order status", err);
-      fetchActiveOrders();
+      await fetchActiveOrders();
+    } finally {
+      // Release lock after server state sync completes
+      setTimeout(() => {
+        isUpdatingRef.current = false;
+      }, 1000);
     }
   };
 
