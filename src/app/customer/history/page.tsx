@@ -107,55 +107,63 @@ export default function CustomerOrderHistory() {
           </div>
         ) : (
           <div className="space-y-4">
-            {orders.map((ord) => (
-              <div
-                key={ord._id}
-                className="bg-white border border-[#e8dfd1] p-6 rounded-3xl shadow-sm space-y-4"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#f3e8d8] pb-3 gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-sm text-[#3d271d]">{ord.orderNumber}</span>
-                      <span className="text-[10px] bg-[#f3e8d8] text-[#8c5628] font-bold px-2 py-0.5 rounded-md">
-                        Table {ord.tableNumber || '1'}
-                      </span>
+            {orders.map((ord) => {
+              // Calculate the correct total directly from the items array to prevent extra/incorrect database fees or taxes
+              const calculatedTotal = ord.items?.reduce(
+                (sum, item) => sum + item.price * item.quantity,
+                0
+              ) || 0;
+
+              return (
+                <div
+                  key={ord._id}
+                  className="bg-white border border-[#e8dfd1] p-6 rounded-3xl shadow-sm space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#f3e8d8] pb-3 gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm text-[#3d271d]">{ord.orderNumber}</span>
+                        <span className="text-[10px] bg-[#f3e8d8] text-[#8c5628] font-bold px-2 py-0.5 rounded-md">
+                          Table {ord.tableNumber || '1'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#8c7462]">
+                        {new Date(ord.createdAt).toLocaleString()}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-[#8c7462]">
-                      {new Date(ord.createdAt).toLocaleString()}
-                    </p>
+                    <span
+                      className={`text-[10px] font-black px-3 py-1 rounded-full uppercase w-fit ${
+                        ord.status === 'COMPLETED' || ord.status === 'SERVED'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-amber-100 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      {ord.status}
+                    </span>
                   </div>
-                  <span
-                    className={`text-[10px] font-black px-3 py-1 rounded-full uppercase w-fit ${
-                      ord.status === 'COMPLETED' || ord.status === 'SERVED'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        : 'bg-amber-100 text-amber-800 border border-amber-200'
-                    }`}
-                  >
-                    {ord.status}
-                  </span>
-                </div>
 
-                <div className="space-y-2">
-                  {ord.items?.map((item, i) => (
-                    <div key={i} className="flex justify-between items-center text-xs">
-                      <span className="font-medium text-[#3d271d]">
-                        {item.name} <span className="text-[#8c7462]">x{item.quantity}</span>
-                      </span>
-                      <span className="font-bold text-[#8c5628]">
-                        ₹{(item.price * item.quantity).toFixed(2)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                  <div className="space-y-2">
+                    {ord.items?.map((item, i) => (
+                      <div key={i} className="flex justify-between items-center text-xs">
+                        <span className="font-medium text-[#3d271d]">
+                          {item.name} <span className="text-[#8c7462]">x{item.quantity}</span>
+                        </span>
+                        <span className="font-bold text-[#8c5628]">
+                          ₹{(item.price * item.quantity).toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
 
-                <div className="pt-3 border-t border-[#f3e8d8] flex justify-between items-center text-xs font-black">
-                  <span className="text-[#8c7462]">Total Bill Paid:</span>
-                  <span className="text-base text-[#8c5628]">
-                    ₹{(ord.grandTotal || ord.totalAmount || 0).toFixed(2)}
-                  </span>
+                  <div className="pt-3 border-t border-[#f3e8d8] flex justify-between items-center text-xs font-black">
+                    <span className="text-[#8c7462]">Total Bill Paid:</span>
+                    <span className="text-base text-[#8c5628]">
+                      ₹{calculatedTotal.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>
