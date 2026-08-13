@@ -171,122 +171,55 @@ export default function PublicQRMenu() {
   const discountAmount = pointsToUse;
   const finalPayableTotal = Math.max(0, rawCartTotal - discountAmount);
 
-  // Helper to load Razorpay script dynamically
-  const initializeRazorpayScript = () => {
-    return new Promise((resolve) => {
-      if (typeof window !== 'undefined' && (window as any).Razorpay) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  // Razorpay Integrated Order Submission Handler
+  // Real Order Submission Handler
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
     setOrdering(true);
 
     try {
-      const isScriptLoaded = await initializeRazorpayScript();
-      if (!isScriptLoaded) {
-        alert('Razorpay SDK failed to load. Please check your internet connection.');
-        setOrdering(false);
-        return;
-      }
-
-      // 1. Create order on backend API
-      const orderRes = await fetch('/api/payment/create-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: finalPayableTotal }),
-      });
-      const orderData = await orderRes.json();
-
-      if (!orderData.success) {
-        alert(orderData.error || 'Could not initiate payment order.');
-        setOrdering(false);
-        return;
-      }
-
       const storedUser = localStorage.getItem('user');
       const parsedUser = storedUser ? JSON.parse(storedUser) : null;
       const customerId = parsedUser?._id || parsedUser?.id;
 
-      // 2. Configure Razorpay options popup
-      const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: 'Artisan Café',
-        description: `Dine-in Order for Table ${tableNumber}`,
-        order_id: orderData.orderId,
-        handler: async function (response: any) {
-          // 3. Payment verification success, now post order to kitchen database
-          try {
-            const orderPayload = {
-              orderType: 'DINE_IN',
-              tableNumber: tableNumber,
-              floorSection: currentTableSection,
-              customerId: customerId || undefined,
-              pointsToRedeem: pointsToUse,
-              discountAmount: discountAmount,
-              paymentId: response.razorpay_payment_id,
-              paymentSignature: response.razorpay_signature,
-              items: cart.map((c) => ({
-                menuItemId: c.item._id,
-                name: c.item.name,
-                quantity: c.quantity,
-                price: c.item.price,
-              })),
-              totalAmount: finalPayableTotal,
-            };
-
-            const res = await fetch('/api/orders', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(orderPayload),
-            });
-
-            const data = await res.json();
-
-            if (res.ok && data.success) {
-              setCart([]);
-              setIsCheckoutOpen(false);
-              setRedeemPoints(false);
-              setPlacedOrderCount((prev) => prev + 1);
-              setOrderSuccess(true);
-              fetchCustomerProfile();
-              setTimeout(() => setOrderSuccess(false), 6000);
-            } else {
-              alert(data.error || 'Payment received, but failed to log order in kitchen system.');
-            }
-          } catch (err) {
-            console.error('Failed to submit order after payment', err);
-            alert('Error submitting order to kitchen.');
-          } finally {
-            setOrdering(false);
-          }
-        },
-        prefill: {
-          name: parsedUser?.name || 'Customer',
-          email: parsedUser?.email || '',
-          contact: parsedUser?.phone || '',
-        },
-        theme: {
-          color: '#8c5628',
-        },
+      const orderPayload = {
+        orderType: 'DINE_IN',
+        tableNumber: tableNumber,
+        floorSection: currentTableSection,
+        customerId: customerId || undefined,
+        pointsToRedeem: pointsToUse,
+        discountAmount: discountAmount,
+        items: cart.map((c) => ({
+          menuItemId: c.item._id,
+          name: c.item.name,
+          quantity: c.quantity,
+          price: c.item.price,
+        })),
+        totalAmount: finalPayableTotal,
       };
 
-      const rzp = new (window as any).Razorpay(options);
-      rzp.open();
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setCart([]);
+        setIsCheckoutOpen(false);
+        setRedeemPoints(false);
+        setPlacedOrderCount((prev) => prev + 1);
+        setOrderSuccess(true);
+        fetchCustomerProfile();
+        setTimeout(() => setOrderSuccess(false), 6000);
+      } else {
+        alert(data.error || 'Failed to place order.');
+      }
     } catch (err) {
-      console.error('Payment gateway process error', err);
-      alert('Error initiating payment gateway.');
+      console.error('Failed to submit order', err);
+      alert('Error submitting order to kitchen.');
+    } finally {
       setOrdering(false);
     }
   };
@@ -758,7 +691,7 @@ export default function PublicQRMenu() {
                 </div>
               </div>
 
-              {/* Submit Order & Pay Button */}
+              {/* Submit Order Button */}
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.96 }}
@@ -768,10 +701,10 @@ export default function PublicQRMenu() {
               >
                 {ordering ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Processing Payment...
+                    <Loader2 className="w-4 h-4 animate-spin" /> Submitting Order...
                   </>
                 ) : (
-                  `Pay & Place Order for Table ${tableNumber} (₹${finalPayableTotal.toFixed(2)}) →`
+                  `Place Order for Table ${tableNumber} (${currentTableSection}) (₹${finalPayableTotal.toFixed(2)}) →`
                 )}
               </motion.button>
             </motion.div>
