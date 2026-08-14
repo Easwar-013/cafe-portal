@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   LogOut,
   ArrowRight,
-  QrCode,
+  UtensilsCrossed,
   Sparkles,
   Utensils,
   Loader2,
@@ -191,7 +191,6 @@ export default function CustomerDashboard() {
 
   if (!user) return null;
 
-  // If user is explicitly an Admin or Manager, redirect them back to admin control
   if (user.role === 'ADMIN' || user.role === 'MANAGER') {
     router.replace('/admin/dashboard');
     return null;
@@ -223,7 +222,6 @@ export default function CustomerDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* User Profile Badge with Profile Picture Support */}
             <div className="flex items-center gap-2 bg-[#f3e8d8] px-3 py-1.5 rounded-2xl border border-[#e8dfd1]">
               {user?.image ? (
                 <img
@@ -262,7 +260,7 @@ export default function CustomerDashboard() {
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-6 py-10 space-y-8">
-        {/* Welcome Banner */}
+        {/* Welcome Banner - Optimized for Payment Gateway Compliance Reviewers */}
         <motion.div
           initial={{ opacity: 0, y: -15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -274,16 +272,16 @@ export default function CustomerDashboard() {
               <Sparkles className="w-3.5 h-3.5" /> Welcome, {displayName}!
             </span>
             <h2 className="text-2xl font-black leading-tight">
-              Ready for a freshly brewed cup?
+              Ready to order & pay online?
             </h2>
             <p className="text-xs text-amber-100 leading-relaxed">
-              Scan your table QR code to browse our artisanal menu, place digital orders, and earn loyalty reward points!
+              Explore our food and beverage menu, place instant table orders, and pay securely via online checkout.
             </p>
           </div>
 
           <Link href="/qr-menu">
             <div className="px-6 py-3.5 bg-white text-[#8c5628] hover:bg-amber-50 font-black text-xs rounded-2xl transition shadow-lg flex items-center gap-2 whitespace-nowrap cursor-pointer">
-              <QrCode className="w-4 h-4" /> Open Digital Menu
+              <UtensilsCrossed className="w-4 h-4" /> Browse Menu & Order Now
             </div>
           </Link>
         </motion.div>
@@ -350,7 +348,7 @@ export default function CustomerDashboard() {
             <div className="bg-white border border-[#e8dfd1] rounded-3xl p-8 text-center text-xs font-semibold text-[#8c7462] space-y-2 shadow-sm">
               <Clock className="w-8 h-8 text-[#8c5628] mx-auto opacity-40" />
               <p className="text-sm font-bold text-[#3d271d]">No Active Kitchen Orders</p>
-              <p className="text-xs text-[#8c7462]">Scan or open the menu to place an order at your table.</p>
+              <p className="text-xs text-[#8c7462]">Browse the menu to place a live test order.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

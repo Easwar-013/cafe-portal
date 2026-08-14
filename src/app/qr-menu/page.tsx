@@ -76,13 +76,21 @@ export default function PublicQRMenu() {
   const [user, setUser] = useState<any>(null);
   const [redeemPoints, setRedeemPoints] = useState(false);
 
+  // Optimized parallel data fetching on mount
   useEffect(() => {
-    fetchMenu();
-    fetchTables();
-    fetchCustomerProfile();
+    const loadInitialData = async () => {
+      setLoading(true);
+      await Promise.all([
+        fetchMenu(search),
+        fetchTables(),
+        fetchCustomerProfile(),
+      ]);
+      setLoading(false);
+    };
+
+    loadInitialData();
   }, [search]);
 
-  // Fetch Logged-in Customer Profile to get fresh loyalty points
   const fetchCustomerProfile = async () => {
     try {
       const storedUser = localStorage.getItem('user');
@@ -102,18 +110,15 @@ export default function PublicQRMenu() {
     }
   };
 
-  const fetchMenu = async () => {
-    setLoading(true);
+  const fetchMenu = async (searchQuery = '') => {
     try {
-      const res = await fetch(`/api/menu/public?search=${encodeURIComponent(search)}`);
+      const res = await fetch(`/api/menu/public?search=${encodeURIComponent(searchQuery)}`);
       const data = await res.json();
       if (data.success) {
         setCategories(data.data || []);
       }
     } catch (err) {
       console.error('Failed to load menu', err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -171,55 +176,122 @@ export default function PublicQRMenu() {
   const discountAmount = pointsToUse;
   const finalPayableTotal = Math.max(0, rawCartTotal - discountAmount);
 
-  // Real Order Submission Handler
+  // Helper to load Razorpay script dynamically
+  const initializeRazorpayScript = () => {
+    return new Promise((resolve) => {
+      if (typeof window !== 'undefined' && (window as any).Razorpay) {
+        resolve(true);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
+  // Razorpay Integrated Order Submission Handler
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
     setOrdering(true);
 
     try {
+      const isScriptLoaded = await initializeRazorpayScript();
+      if (!isScriptLoaded) {
+        alert('Razorpay SDK failed to load. Please check your internet connection.');
+        setOrdering(false);
+        return;
+      }
+
+      // 1. Create order on backend API
+      const orderRes = await fetch('/api/payment/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: finalPayableTotal }),
+      });
+      const orderData = await orderRes.json();
+
+      if (!orderData.success) {
+        alert(orderData.error || 'Could not initiate payment order.');
+        setOrdering(false);
+        return;
+      }
+
       const storedUser = localStorage.getItem('user');
       const parsedUser = storedUser ? JSON.parse(storedUser) : null;
       const customerId = parsedUser?._id || parsedUser?.id;
 
-      const orderPayload = {
-        orderType: 'DINE_IN',
-        tableNumber: tableNumber,
-        floorSection: currentTableSection,
-        customerId: customerId || undefined,
-        pointsToRedeem: pointsToUse,
-        discountAmount: discountAmount,
-        items: cart.map((c) => ({
-          menuItemId: c.item._id,
-          name: c.item.name,
-          quantity: c.quantity,
-          price: c.item.price,
-        })),
-        totalAmount: finalPayableTotal,
+      // 2. Configure Razorpay options popup
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: 'Artisan Café',
+        description: `Dine-in Order for Table ${tableNumber}`,
+        order_id: orderData.orderId,
+        handler: async function (response: any) {
+          // 3. Payment verification success, now post order to kitchen database
+          try {
+            const orderPayload = {
+              orderType: 'DINE_IN',
+              tableNumber: tableNumber,
+              floorSection: currentTableSection,
+              customerId: customerId || undefined,
+              pointsToRedeem: pointsToUse,
+              discountAmount: discountAmount,
+              paymentId: response.razorpay_payment_id,
+              paymentSignature: response.razorpay_signature,
+              items: cart.map((c) => ({
+                menuItemId: c.item._id,
+                name: c.item.name,
+                quantity: c.quantity,
+                price: c.item.price,
+              })),
+              totalAmount: finalPayableTotal,
+            };
+
+            const res = await fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(orderPayload),
+            });
+
+            const data = await res.json();
+
+            if (res.ok && data.success) {
+              setCart([]);
+              setIsCheckoutOpen(false);
+              setRedeemPoints(false);
+              setPlacedOrderCount((prev) => prev + 1);
+              setOrderSuccess(true);
+              fetchCustomerProfile();
+              setTimeout(() => setOrderSuccess(false), 6000);
+            } else {
+              alert(data.error || 'Payment received, but failed to log order in kitchen system.');
+            }
+          } catch (err) {
+            console.error('Failed to submit order after payment', err);
+            alert('Error submitting order to kitchen.');
+          } finally {
+            setOrdering(false);
+          }
+        },
+        prefill: {
+          name: parsedUser?.name || 'Customer',
+          email: parsedUser?.email || '',
+          contact: parsedUser?.phone || '',
+        },
+        theme: {
+          color: '#8c5628',
+        },
       };
 
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderPayload),
-      });
-
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        setCart([]);
-        setIsCheckoutOpen(false);
-        setRedeemPoints(false);
-        setPlacedOrderCount((prev) => prev + 1);
-        setOrderSuccess(true);
-        fetchCustomerProfile();
-        setTimeout(() => setOrderSuccess(false), 6000);
-      } else {
-        alert(data.error || 'Failed to place order.');
-      }
+      const rzp = new (window as any).Razorpay(options);
+      rzp.open();
     } catch (err) {
-      console.error('Failed to submit order', err);
-      alert('Error submitting order to kitchen.');
-    } finally {
+      console.error('Payment gateway process error', err);
+      alert('Error initiating payment gateway.');
       setOrdering(false);
     }
   };
