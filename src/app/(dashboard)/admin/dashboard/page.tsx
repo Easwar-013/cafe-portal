@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useSpring, useTransform } from 'framer-motion';
 import {
   Coffee,
   Sparkles,
@@ -66,6 +66,23 @@ interface FeedbackItem {
     name?: string;
     email?: string;
   };
+}
+
+// Rolling Number Component for smooth odometer-style roll-up on load/refresh
+function RollingNumber({ value, prefix = '', decimals = 0 }: { value: number; prefix?: string; decimals?: number }) {
+  const spring = useSpring(0, { mass: 0.8, stiffness: 75, damping: 15 });
+  const displayValue = useTransform(spring, (latest) => `${prefix}${latest.toFixed(decimals)}`);
+  const [displayString, setDisplayString] = useState(`${prefix}${(0).toFixed(decimals)}`);
+
+  useEffect(() => {
+    spring.set(value);
+  }, [spring, value]);
+
+  useEffect(() => {
+    return displayValue.onChange((v) => setDisplayString(v));
+  }, [displayValue]);
+
+  return <span>{displayString}</span>;
 }
 
 // Animation Variants
@@ -310,7 +327,6 @@ export default function AdminDashboard() {
           description: foodDesc,
           price: foodPrice,
           categoryName: foodCategory,
-          // If it's a drink category, we treat isVeg as true or neutral so it bypasses veg/non-veg tags
           isVeg: isDrinkCategory ? true : foodDietType === 'VEG',
           image: foodImage,
         }),
@@ -442,7 +458,9 @@ export default function AdminDashboard() {
               <span className="text-xs font-bold">Today's Revenue</span>
               <IndianRupee className="w-5 h-5 text-[#8c5628]" />
             </div>
-            <p className="text-3xl font-black text-[#3d271d]">₹{realtimeRevenue.toFixed(2)}</p>
+            <p className="text-3xl font-black text-[#3d271d]">
+              ₹<RollingNumber value={realtimeRevenue} decimals={2} />
+            </p>
             <p className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" /> Calculated live for today's orders
             </p>
@@ -453,7 +471,9 @@ export default function AdminDashboard() {
               <span className="text-xs font-bold">Menu Food & Drinks</span>
               <Utensils className="w-5 h-5 text-[#8c5628]" />
             </div>
-            <p className="text-3xl font-black text-[#3d271d]">{menuItems.length} Items</p>
+            <p className="text-3xl font-black text-[#3d271d]">
+              <RollingNumber value={menuItems.length} /> Items
+            </p>
             <p className="text-[11px] font-semibold text-emerald-600">Active in Customer Menu</p>
           </motion.div>
 
@@ -462,7 +482,9 @@ export default function AdminDashboard() {
               <span className="text-xs font-bold">Total Cafe Tables</span>
               <Grid className="w-5 h-5 text-[#8c5628]" />
             </div>
-            <p className="text-3xl font-black text-[#3d271d]">{tableList.length} Tables</p>
+            <p className="text-3xl font-black text-[#3d271d]">
+              <RollingNumber value={tableList.length} /> Tables
+            </p>
             <p className="text-[11px] font-semibold text-amber-600">Active floor layout</p>
           </motion.div>
 
@@ -471,7 +493,9 @@ export default function AdminDashboard() {
               <span className="text-xs font-bold">Kitchen Staff</span>
               <UserCheck className="w-5 h-5 text-[#8c5628]" />
             </div>
-            <p className="text-3xl font-black text-[#3d271d]">{staffList.length} Chefs</p>
+            <p className="text-3xl font-black text-[#3d271d]">
+              <RollingNumber value={staffList.length} /> Chefs
+            </p>
             <p className="text-[11px] font-semibold text-emerald-600">Active Kitchen Staff</p>
           </motion.div>
         </motion.div>
@@ -952,7 +976,6 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* Conditionally hide Dietary Type when a drink category is selected */}
                 {!isCurrentDrinkCategory && (
                   <div>
                     <label className="block text-xs font-bold text-[#3d271d] mb-1.5">Dietary Type</label>
